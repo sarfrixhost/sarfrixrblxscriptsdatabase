@@ -1,52 +1,91 @@
-
---[[
-    EL NEXUS V1.0
-    Rayfield Visual Customization
-    For your own Roblox Studio experience
-
-    Required:
-    ReplicatedStorage
-        └── Rayfield (ModuleScript)
-]]
-
--- SERVICES
-
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
-local Player = Players.LocalPlayer
-local PlayerGui = Player:WaitForChild("PlayerGui")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
 
--- LOAD RAYFIELD MODULE
+local Rayfield = require(game:GetService("ReplicatedStorage"):WaitForChild("Rayfield"))
 
-local RayfieldModule = ReplicatedStorage:WaitForChild("Rayfield")
-local Rayfield = require(RayfieldModule)
+local Window = Rayfield:CreateWindow({
+    Name = "EL NEXUS",
+    LoadingTitle = "EL NEXUS",
+    LoadingSubtitle = "Visual Customization",
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "ELNEXUS",
+        FileName = "Settings"
+    },
+    KeySystem = false
+})
 
--- SETTINGS
+local Home = Window:CreateTab("Home")
+local Graphics = Window:CreateTab("Graphics")
+local Shaders = Window:CreateTab("Shaders")
+local Skybox = Window:CreateTab("Skybox")
+local Crosshair = Window:CreateTab("Crosshair")
+local FOV = Window:CreateTab("FOV")
+local Settings = Window:CreateTab("Settings")
+local About = Window:CreateTab("About")
 
-local Settings = {
-    LowGraphics = false,
-    FOV = 70,
-    CrosshairEnabled = true,
-    SelectedCrosshair = 1,
-    VisualFilter = false,
-    BloomEnabled = false
-}
+local effects = {}
 
--- ORIGINAL LIGHTING
+local function getEffect(className, name)
+    if effects[name] and effects[name].Parent then
+        return effects[name]
+    end
 
-local OriginalLighting = {
-    GlobalShadows = Lighting.GlobalShadows,
-    EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale,
-    EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale,
-    Brightness = Lighting.Brightness
-}
+    local effect = Lighting:FindFirstChild(name)
 
--- CROSSHAIR COLLECTION
+    if not effect then
+        effect = Instance.new(className)
+        effect.Name = name
+        effect.Parent = Lighting
+    end
 
-local Crosshairs = {
+    effects[name] = effect
+    return effect
+end
+
+local function setGraphics(mode)
+    if mode == "Low" then
+        Lighting.GlobalShadows = false
+        Lighting.EnvironmentDiffuseScale = 0
+        Lighting.EnvironmentSpecularScale = 0
+        Lighting.Brightness = 1
+        Lighting.FogEnd = 100000
+    elseif mode == "Medium" then
+        Lighting.GlobalShadows = true
+        Lighting.EnvironmentDiffuseScale = 0.5
+        Lighting.EnvironmentSpecularScale = 0.5
+        Lighting.Brightness = 2
+        Lighting.FogEnd = 100000
+    elseif mode == "High" then
+        Lighting.GlobalShadows = true
+        Lighting.EnvironmentDiffuseScale = 1
+        Lighting.EnvironmentSpecularScale = 1
+        Lighting.Brightness = 3
+        Lighting.FogEnd = 100000
+    end
+end
+
+local crosshairGui = Instance.new("ScreenGui")
+crosshairGui.Name = "ELNEXUS_Crosshair"
+crosshairGui.ResetOnSpawn = false
+crosshairGui.IgnoreGuiInset = true
+crosshairGui.Parent = playerGui
+
+local crosshairImage = Instance.new("ImageLabel")
+crosshairImage.Name = "Crosshair"
+crosshairImage.BackgroundTransparency = 1
+crosshairImage.AnchorPoint = Vector2.new(0.5, 0.5)
+crosshairImage.Position = UDim2.fromScale(0.5, 0.5)
+crosshairImage.Size = UDim2.fromOffset(32, 32)
+crosshairImage.Visible = false
+crosshairImage.Parent = crosshairGui
+
+local crosshairIds = {
     "119275216096557",
     "71493179147897",
     "86688079825902",
@@ -63,380 +102,366 @@ local Crosshairs = {
     "100725607988102"
 }
 
--- NEBULAZINO SKYBOX
+local selectedCrosshair = crosshairIds[1]
 
-local Nebulazino = {
-    SkyboxRt = "rbxassetid://136820525270281",
-    SkyboxUp = "rbxassetid://134492486617627",
-    SkyboxDn = "rbxassetid://101411009101662",
-    SkyboxLf = "rbxassetid://140245520152533",
-    SkyboxFt = "rbxassetid://119035411934124",
-    SkyboxBk = "rbxassetid://125120988017927"
-}
-
--- SAVE ORIGINAL SKY
-
-local OriginalSky = nil
-
-for _, object in ipairs(Lighting:GetChildren()) do
-    if object:IsA("Sky") then
-        OriginalSky = object:Clone()
-        break
-    end
+local function applyCrosshair(id)
+    selectedCrosshair = tostring(id)
+    crosshairImage.Image = "rbxassetid://" .. selectedCrosshair
+    crosshairImage.Visible = true
 end
-
--- CROSSHAIR GUI
-
-local CrosshairGui = Instance.new("ScreenGui")
-CrosshairGui.Name = "ELNEXUS_Crosshair"
-CrosshairGui.ResetOnSpawn = false
-CrosshairGui.IgnoreGuiInset = true
-CrosshairGui.Parent = PlayerGui
-
-local CrosshairImage = Instance.new("ImageLabel")
-CrosshairImage.Name = "Crosshair"
-CrosshairImage.Size = UDim2.fromOffset(40, 40)
-CrosshairImage.Position = UDim2.fromScale(0.5, 0.5)
-CrosshairImage.AnchorPoint = Vector2.new(0.5, 0.5)
-CrosshairImage.BackgroundTransparency = 1
-CrosshairImage.Image = "rbxassetid://" .. Crosshairs[1]
-CrosshairImage.Visible = true
-CrosshairImage.Parent = CrosshairGui
-
--- VISUAL EFFECTS
-
-local ColorFilter = Instance.new("ColorCorrectionEffect")
-ColorFilter.Name = "ELNEXUS_ColorFilter"
-ColorFilter.Enabled = false
-ColorFilter.Saturation = 0.15
-ColorFilter.Contrast = 0.08
-ColorFilter.Parent = Lighting
-
-local Bloom = Instance.new("BloomEffect")
-Bloom.Name = "ELNEXUS_Bloom"
-Bloom.Enabled = false
-Bloom.Intensity = 0.25
-Bloom.Size = 24
-Bloom.Threshold = 1
-Bloom.Parent = Lighting
-
--- SKYBOX APPLY
-
-local function ApplyNebulazino()
-    for _, object in ipairs(Lighting:GetChildren()) do
-        if object:IsA("Sky") then
-            object:Destroy()
-        end
-    end
-
-    local sky = Instance.new("Sky")
-    sky.Name = "ELNEXUS_Nebulazino"
-
-    for property, asset in pairs(Nebulazino) do
-        sky[property] = asset
-    end
-
-    sky.Parent = Lighting
-end
-
-local function ResetSkybox()
-    for _, object in ipairs(Lighting:GetChildren()) do
-        if object:IsA("Sky") then
-            object:Destroy()
-        end
-    end
-
-    if OriginalSky then
-        OriginalSky:Clone().Parent = Lighting
-    end
-end
-
--- LOW GRAPHICS
-
-local function SetLowGraphics(enabled)
-    Settings.LowGraphics = enabled
-
-    if enabled then
-        Lighting.GlobalShadows = false
-        Lighting.EnvironmentDiffuseScale = 0
-        Lighting.EnvironmentSpecularScale = 0
-        Bloom.Enabled = false
-        ColorFilter.Enabled = false
-    else
-        Lighting.GlobalShadows = OriginalLighting.GlobalShadows
-        Lighting.EnvironmentDiffuseScale =
-            OriginalLighting.EnvironmentDiffuseScale
-        Lighting.EnvironmentSpecularScale =
-            OriginalLighting.EnvironmentSpecularScale
-
-        Bloom.Enabled = Settings.BloomEnabled
-        ColorFilter.Enabled = Settings.VisualFilter
-    end
-end
-
--- WINDOW
-
-local Window = Rayfield:CreateWindow({
-    Name = "EL NEXUS",
-    LoadingTitle = "EL NEXUS",
-    LoadingSubtitle = "Visual Customization Suite",
-
-    ConfigurationSaving = {
-        Enabled = false
-    },
-
-    KeySystem = false
-})
-
--- HOME TAB
-
-local Home = Window:CreateTab("Home")
 
 Home:CreateSection("EL NEXUS")
 
 Home:CreateParagraph({
     Title = "Welcome",
-    Content = "Welcome to EL NEXUS. Your personal visual customization interface."
+    Content = "EL NEXUS Visual Customization Panel"
 })
 
-Home:CreateLabel("Version 1.0")
-Home:CreateLabel("Rayfield Visual Edition")
+Home:CreateParagraph({
+    Title = "Features",
+    Content = "Graphics, Shaders, Skybox, Crosshair and FOV controls."
+})
 
-Home:CreateButton({
-    Name = "Show Welcome Notification",
+Graphics:CreateSection("Graphics Quality")
+
+Graphics:CreateDropdown({
+    Name = "Graphics Preset",
+    Options = {"Low", "Medium", "High"},
+    CurrentOption = {"High"},
+    Callback = function(option)
+        setGraphics(option[1])
+    end
+})
+
+Graphics:CreateToggle({
+    Name = "Global Shadows",
+    CurrentValue = true,
+    Callback = function(value)
+        Lighting.GlobalShadows = value
+    end
+})
+
+Graphics:CreateSlider({
+    Name = "Brightness",
+    Range = {0, 10},
+    Increment = 0.1,
+    CurrentValue = Lighting.Brightness,
+    Callback = function(value)
+        Lighting.Brightness = value
+    end
+})
+
+Graphics:CreateSlider({
+    Name = "Clock Time",
+    Range = {0, 24},
+    Increment = 0.1,
+    CurrentValue = Lighting.ClockTime,
+    Callback = function(value)
+        Lighting.ClockTime = value
+    end
+})
+
+Shaders:CreateSection("Visual Effects")
+
+Shaders:CreateToggle({
+    Name = "Bloom",
+    CurrentValue = false,
+    Callback = function(value)
+        getEffect("BloomEffect", "ELNEXUS_Bloom").Enabled = value
+    end
+})
+
+Shaders:CreateSlider({
+    Name = "Bloom Intensity",
+    Range = {0, 5},
+    Increment = 0.1,
+    CurrentValue = 1,
+    Callback = function(value)
+        getEffect("BloomEffect", "ELNEXUS_Bloom").Intensity = value
+    end
+})
+
+Shaders:CreateToggle({
+    Name = "Color Correction",
+    CurrentValue = false,
+    Callback = function(value)
+        getEffect("ColorCorrectionEffect", "ELNEXUS_Color").Enabled = value
+    end
+})
+
+Shaders:CreateSlider({
+    Name = "Saturation",
+    Range = {-1, 1},
+    Increment = 0.05,
+    CurrentValue = 0,
+    Callback = function(value)
+        getEffect("ColorCorrectionEffect", "ELNEXUS_Color").Saturation = value
+    end
+})
+
+Shaders:CreateSlider({
+    Name = "Contrast",
+    Range = {-1, 1},
+    Increment = 0.05,
+    CurrentValue = 0,
+    Callback = function(value)
+        getEffect("ColorCorrectionEffect", "ELNEXUS_Color").Contrast = value
+    end
+})
+
+Shaders:CreateToggle({
+    Name = "Sun Rays",
+    CurrentValue = false,
+    Callback = function(value)
+        getEffect("SunRaysEffect", "ELNEXUS_SunRays").Enabled = value
+    end
+})
+
+Shaders:CreateToggle({
+    Name = "Depth Of Field",
+    CurrentValue = false,
+    Callback = function(value)
+        getEffect("DepthOfFieldEffect", "ELNEXUS_Depth").Enabled = value
+    end
+})
+
+Crosshair:CreateSection("Crosshair Gallery")
+
+Crosshair:CreateDropdown({
+    Name = "Select Crosshair",
+    Options = crosshairIds,
+    CurrentOption = {selectedCrosshair},
+    Callback = function(option)
+        applyCrosshair(option[1])
+    end
+})
+
+Crosshair:CreateInput({
+    Name = "Custom Image ID",
+    PlaceholderText = "Enter image asset ID",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(value)
+        if tonumber(value) then
+            applyCrosshair(value)
+        end
+    end
+})
+
+Crosshair:CreateToggle({
+    Name = "Show Crosshair",
+    CurrentValue = false,
+    Callback = function(value)
+        crosshairImage.Visible = value
+    end
+})
+
+Crosshair:CreateSlider({
+    Name = "Crosshair Size",
+    Range = {8, 150},
+    Increment = 1,
+    CurrentValue = 32,
+    Callback = function(value)
+        crosshairImage.Size = UDim2.fromOffset(value, value)
+    end
+})
+
+Crosshair:CreateButton({
+    Name = "Reset Crosshair",
     Callback = function()
-        Rayfield:Notify({
-            Title = "EL NEXUS",
-            Content = "EL NEXUS is running successfully.",
-            Duration = 4
-        })
+        crosshairImage.Visible = false
+        crosshairImage.Size = UDim2.fromOffset(32, 32)
+        selectedCrosshair = crosshairIds[1]
+        crosshairImage.Image = "rbxassetid://" .. selectedCrosshair
     end
 })
 
--- GRAPHICS TAB
+FOV:CreateSection("Field Of View")
 
-local Graphics = Window:CreateTab("Graphics")
+local camera = Workspace.CurrentCamera
+local defaultFOV = camera and camera.FieldOfView or 70
 
-Graphics:CreateSection("Performance")
-
-Graphics:CreateToggle({
-    Name = "Low Graphics Mode",
-    CurrentValue = false,
-    Flag = "LowGraphics",
-    Callback = function(value)
-        SetLowGraphics(value)
-
-        Rayfield:Notify({
-            Title = "Graphics",
-            Content = value and "Low Graphics enabled." or "Graphics restored.",
-            Duration = 3
-        })
-    end
-})
-
-Graphics:CreateButton({
-    Name = "Restore Default Lighting",
-    Callback = function()
-        SetLowGraphics(false)
-
-        Lighting.Brightness = OriginalLighting.Brightness
-
-        Rayfield:Notify({
-            Title = "Graphics",
-            Content = "Default lighting restored.",
-            Duration = 3
-        })
-    end
-})
-
-Graphics:CreateSection("Visual Effects")
-
-Graphics:CreateToggle({
-    Name = "Color Filter",
-    CurrentValue = false,
-    Flag = "ColorFilter",
-    Callback = function(value)
-        Settings.VisualFilter = value
-
-        ColorFilter.Enabled =
-            value and not Settings.LowGraphics
-    end
-})
-
-Graphics:CreateToggle({
-    Name = "Bloom Effect",
-    CurrentValue = false,
-    Flag = "Bloom",
-    Callback = function(value)
-        Settings.BloomEnabled = value
-
-        Bloom.Enabled =
-            value and not Settings.LowGraphics
-    end
-})
-
--- CAMERA TAB
-
-local CameraTab = Window:CreateTab("Camera")
-
-CameraTab:CreateSection("Field Of View")
-
-CameraTab:CreateSlider({
+FOV:CreateSlider({
     Name = "Camera FOV",
     Range = {40, 120},
     Increment = 1,
-    Suffix = "°",
-    CurrentValue = 70,
-    Flag = "CameraFOV",
+    CurrentValue = defaultFOV,
     Callback = function(value)
-        Settings.FOV = value
-
-        local camera = Workspace.CurrentCamera
-
+        camera = Workspace.CurrentCamera
         if camera then
             camera.FieldOfView = value
         end
     end
 })
 
-CameraTab:CreateButton({
+FOV:CreateButton({
     Name = "Reset FOV",
     Callback = function()
-        Settings.FOV = 70
-
-        if Workspace.CurrentCamera then
-            Workspace.CurrentCamera.FieldOfView = 70
+        camera = Workspace.CurrentCamera
+        if camera then
+            camera.FieldOfView = defaultFOV
         end
     end
 })
 
--- CROSSHAIR TAB
+local skyFaces = {
+    Rt = "136820525270281",
+    Up = "134492486617627",
+    Dn = "101411009101662",
+    Lf = "140245520152533",
+    Ft = "119035411934124",
+    Bk = "125120988017927"
+}
 
-local CrosshairTab = Window:CreateTab("Crosshair")
+local function applySkybox(faces)
+    local sky = Lighting:FindFirstChild("ELNEXUS_Skybox")
 
-CrosshairTab:CreateSection("Crosshair Settings")
-
-CrosshairTab:CreateToggle({
-    Name = "Enable Crosshair",
-    CurrentValue = true,
-    Flag = "CrosshairEnabled",
-    Callback = function(value)
-        Settings.CrosshairEnabled = value
-        CrosshairImage.Visible = value
+    if not sky then
+        sky = Instance.new("Sky")
+        sky.Name = "ELNEXUS_Skybox"
+        sky.Parent = Lighting
     end
-})
 
-CrosshairTab:CreateDropdown({
-    Name = "Select Crosshair",
-    Options = {
-        "Crosshair 1",
-        "Crosshair 2",
-        "Crosshair 3",
-        "Crosshair 4",
-        "Crosshair 5",
-        "Crosshair 6",
-        "Crosshair 7",
-        "Crosshair 8",
-        "Crosshair 9",
-        "Crosshair 10",
-        "Crosshair 11",
-        "Crosshair 12",
-        "Crosshair 13",
-        "Crosshair 14"
-    },
-    CurrentOption = {"Crosshair 1"},
-    MultipleOptions = false,
-    Flag = "SelectedCrosshair",
-    Callback = function(option)
-        local selected = option[1]
-        local index = tonumber(selected:match("%d+"))
+    sky.SkyboxRight = "rbxassetid://" .. faces.Rt
+    sky.SkyboxUp = "rbxassetid://" .. faces.Up
+    sky.SkyboxDown = "rbxassetid://" .. faces.Dn
+    sky.SkyboxLeft = "rbxassetid://" .. faces.Lf
+    sky.SkyboxFront = "rbxassetid://" .. faces.Ft
+    sky.SkyboxBack = "rbxassetid://" .. faces.Bk
+end
 
-        if index and Crosshairs[index] then
-            Settings.SelectedCrosshair = index
+Skybox:CreateSection("Skybox Presets")
 
-            CrosshairImage.Image =
-                "rbxassetid://" .. Crosshairs[index]
-        end
-    end
-})
-
-CrosshairTab:CreateSlider({
-    Name = "Crosshair Size",
-    Range = {15, 100},
-    Increment = 5,
-    Suffix = "px",
-    CurrentValue = 40,
-    Flag = "CrosshairSize",
-    Callback = function(value)
-        CrosshairImage.Size =
-            UDim2.fromOffset(value, value)
-    end
-})
-
--- SKYBOX TAB
-
-local SkyboxTab = Window:CreateTab("Skybox")
-
-SkyboxTab:CreateSection("Skybox Collection")
-
-SkyboxTab:CreateButton({
+Skybox:CreateButton({
     Name = "Apply Nebulazino",
     Callback = function()
-        ApplyNebulazino()
-
-        Rayfield:Notify({
-            Title = "Skybox",
-            Content = "Nebulazino applied.",
-            Duration = 3
-        })
+        applySkybox(skyFaces)
     end
 })
 
-SkyboxTab:CreateButton({
+Skybox:CreateSection("Custom Skybox")
+
+local customFaces = {
+    Rt = "",
+    Up = "",
+    Dn = "",
+    Lf = "",
+    Ft = "",
+    Bk = ""
+}
+
+for _, face in ipairs({"Rt", "Up", "Dn", "Lf", "Ft", "Bk"}) do
+    Skybox:CreateInput({
+        Name = face .. " Face ID",
+        PlaceholderText = "Enter " .. face .. " texture ID",
+        RemoveTextAfterFocusLost = false,
+        Callback = function(value)
+            if tonumber(value) then
+                customFaces[face] = value
+            end
+        end
+    })
+end
+
+Skybox:CreateButton({
+    Name = "Apply Custom Skybox",
+    Callback = function()
+        for _, face in pairs(customFaces) do
+            if face == "" then
+                Rayfield:Notify({
+                    Title = "EL NEXUS",
+                    Content = "Enter all six face IDs first.",
+                    Duration = 3
+                })
+                return
+            end
+        end
+
+        applySkybox(customFaces)
+    end
+})
+
+Skybox:CreateButton({
     Name = "Reset Skybox",
     Callback = function()
-        ResetSkybox()
-
-        Rayfield:Notify({
-            Title = "Skybox",
-            Content = "Original skybox restored.",
-            Duration = 3
-        })
+        local sky = Lighting:FindFirstChild("ELNEXUS_Skybox")
+        if sky then
+            sky:Destroy()
+        end
     end
 })
 
-SkyboxTab:CreateParagraph({
-    Title = "More Skyboxes",
-    Content = "Other selected Creator Store skyboxes will be added after their six face texture IDs are verified."
-})
+Settings:CreateSection("Settings")
 
--- SETTINGS TAB
-
-local SettingsTab = Window:CreateTab("Settings")
-
-SettingsTab:CreateSection("Interface")
-
-SettingsTab:CreateButton({
-    Name = "Destroy EL NEXUS",
+Settings:CreateButton({
+    Name = "Reset Graphics",
     Callback = function()
-        CrosshairGui:Destroy()
-        ColorFilter:Destroy()
-        Bloom:Destroy()
-        Rayfield:Destroy()
+        Lighting.Brightness = 2
+        Lighting.GlobalShadows = true
+        Lighting.ClockTime = 14
+        Lighting.EnvironmentDiffuseScale = 1
+        Lighting.EnvironmentSpecularScale = 1
     end
 })
 
-SettingsTab:CreateParagraph({
-    Title = "EL NEXUS",
-    Content = "Thank you for using EL NEXUS Visual Edition."
+Settings:CreateButton({
+    Name = "Reset Visual Effects",
+    Callback = function()
+        for _, effect in pairs(effects) do
+            if effect and effect.Parent then
+                effect:Destroy()
+            end
+        end
+        effects = {}
+    end
 })
 
--- INITIAL NOTIFICATION
+Settings:CreateButton({
+    Name = "Reset All EL NEXUS Settings",
+    Callback = function()
+        setGraphics("High")
+
+        for _, effect in pairs(effects) do
+            if effect and effect.Parent then
+                effect:Destroy()
+            end
+        end
+
+        effects = {}
+
+        local sky = Lighting:FindFirstChild("ELNEXUS_Skybox")
+        if sky then
+            sky:Destroy()
+        end
+
+        crosshairImage.Visible = false
+        crosshairImage.Size = UDim2.fromOffset(32, 32)
+
+        camera = Workspace.CurrentCamera
+        if camera then
+            camera.FieldOfView = defaultFOV
+        end
+    end
+})
+
+About:CreateSection("About EL NEXUS")
+
+About:CreateParagraph({
+    Title = "Website",
+    Content = "sarfrixscript.site.je"
+})
+
+About:CreateParagraph({
+    Title = "Youtube",
+    Content = "SarfrixBlox"
+})
+
+About:CreateParagraph({
+    Title = "Found by",
+    Content = "Shahariya"
+})
 
 Rayfield:Notify({
     Title = "EL NEXUS",
-    Content = "Visual Edition loaded successfully.",
-    Duration = 5
+    Content = "Visual customization loaded.",
+    Duration = 4
 })
-
-print("EL NEXUS V1.0 loaded.")

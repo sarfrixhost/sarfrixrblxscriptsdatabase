@@ -1,1 +1,1 @@
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sarfrixhost/sarfrixrblxscriptsdatabase/main/scripts/FILE_NAME.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sarfrixhost/sarfrixrblxscriptsdatabase/refs/heads/main/scripts/elnexusv1.0.lua"))()
